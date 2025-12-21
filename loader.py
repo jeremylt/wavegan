@@ -36,9 +36,8 @@ def decode_audio(fp, fs=None, num_channels=1, normalize=False, fast_wav=False):
     import librosa
     try:
       _wav, _fs = librosa.core.load(fp, sr=fs, mono=False)
-    except:
-      print("LOADER WARNING: Failed on %s" % fp)
-      _wav,_fs=librosa.core.load('/home/matt/datasets/drumsamples/Korg_KorgS3_KorgS3Set2_Fx70.wav',sr=fs,mono=False)
+    except Exception as e:
+      raise RuntimeError(f"Failed to decode audio file: {fp}") from e
     if _wav.ndim == 2:
       _wav=np.swapaxes(_wav,0,1)
 

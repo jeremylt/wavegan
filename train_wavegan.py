@@ -198,14 +198,20 @@ def train(fps, args):
   #os.environ['TF_FORCE_GPU_ALLOW_GROWTH'] = 'true'
   config = tf.compat.v1.ConfigProto()
   config.allow_soft_placement=True
-  config.log_device_placement=True
-  #config.gpu_options.allow_growth=True
+  config.log_device_placement=False
+  config.gpu_options.allow_growth=True
  # config.gpu_options.per_process_gpu_memory_fraction=0.9
+  save_ckpt_kwargs = {}
+  if args.train_save_steps is not None:
+    save_ckpt_kwargs['save_checkpoint_steps'] = args.train_save_steps
+  else:
+    save_ckpt_kwargs['save_checkpoint_secs'] = args.train_save_secs
+
   with tf.compat.v1.train.MonitoredTrainingSession(
       config=config, #DEBUGMJW
       checkpoint_dir=args.train_dir,
-      save_checkpoint_secs=args.train_save_secs,
-      save_summaries_secs=args.train_summary_secs) as sess:
+      save_summaries_secs=args.train_summary_secs,
+      **save_ckpt_kwargs) as sess:
     print('-' * 80)
     print('Training has started. Please use \'tensorboard --logdir={}\' to monitor.'.format(args.train_dir))
     while True:
@@ -586,6 +592,8 @@ if __name__ == '__main__':
       help='Batch size')
   train_args.add_argument('--train_save_secs', type=int,
       help='How often to save model')
+  train_args.add_argument('--train_save_steps', type=int,
+      help='If set, save checkpoints every N global steps (overrides --train_save_secs)')
   train_args.add_argument('--train_summary_secs', type=int,
       help='How often to report summaries')
 
@@ -613,7 +621,7 @@ if __name__ == '__main__':
     data_pad_end=False,
     data_normalize=False,
     data_fast_wav=False,
-    data_prefetch_gpu_num=0,
+    data_prefetch_gpu_num=-1,
     wavegan_latent_dim=100,
     wavegan_kernel_len=25,
     wavegan_dim=64,
@@ -626,6 +634,7 @@ if __name__ == '__main__':
     wavegan_disc_phaseshuffle=2,
     train_batch_size=128,
     train_save_secs=60*15,
+    train_save_steps=None,
     train_summary_secs=360,
     preview_n=32,
     incept_metagraph_fp='./eval/inception/infer.meta',
@@ -663,10 +672,30 @@ if __name__ == '__main__':
   tf.compat.v1.disable_eager_execution()
 
   if args.mode == 'train':
-    fps = glob.glob(os.path.join(args.data_dir, '*'))
+    fps_all = glob.glob(os.path.join(args.data_dir, '*'))
+    allowed_exts = {'.wav', '.mp3', '.ogg', '.flac', '.m4a', '.aiff', '.aif'}
+    fps = []
+    skipped = 0
+    for fp in fps_all:
+      if not os.path.isfile(fp):
+        skipped += 1
+        continue
+      base = os.path.basename(fp)
+      if base.startswith('.'):
+        skipped += 1
+        continue
+      ext = os.path.splitext(base)[1].lower()
+      if ext and ext not in allowed_exts:
+        skipped += 1
+        continue
+      fps.append(fp)
+
     if len(fps) == 0:
       raise Exception('Did not find any audio files in specified directory')
-    print('Found {} audio files in specified directory'.format(len(fps)))
+    if skipped:
+      print('Found {} audio files in specified directory (skipped {})'.format(len(fps), skipped))
+    else:
+      print('Found {} audio files in specified directory'.format(len(fps)))
     infer(args)
     train(fps, args)
   elif args.mode == 'preview':

@@ -4,5 +4,6 @@
 *.wav
 *.tar.gz
 train
+train_runs/
 web/ckpts
 LAST_COMMAND*

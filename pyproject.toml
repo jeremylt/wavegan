@@ -1,0 +1,19 @@
+[project]
+name = "wavegan"
+version = "0.0.0"
+description = "WaveGAN training scripts (uv-managed env)"
+requires-python = ">=3.11,<3.12"
+dependencies = [
+  "tensorflow[and-cuda]==2.15.1",
+  "numpy<2",
+  "scipy",
+  "matplotlib",
+  "librosa",
+  "soundfile",
+  "tqdm",
+  "six",
+]
+
+[tool.uv]
+# Keep the virtual environment in-repo for repeatability.
+managed = true
